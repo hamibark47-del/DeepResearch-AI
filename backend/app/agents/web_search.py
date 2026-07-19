@@ -8,4 +8,3 @@ class WebSearchAgent:
         results = search_web(topic)
 
         return results
-    

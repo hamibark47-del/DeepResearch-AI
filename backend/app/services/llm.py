@@ -1,7 +1,5 @@
 from groq import Groq
-
 from app.config.settings import settings
-
 
 client = Groq(
     api_key=settings.GROQ_API_KEY
@@ -25,7 +23,7 @@ def ask_llm(system_prompt: str, user_prompt: str):
             }
         ],
 
-        temperature=0.5
+        temperature=0.3
 
     )
 
