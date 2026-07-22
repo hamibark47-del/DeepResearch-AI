@@ -1,5 +1,5 @@
 import requests
-from bs4 import BeautifulSoup
+import trafilatura
 
 
 class WebPageReader:
@@ -9,25 +9,38 @@ class WebPageReader:
         try:
 
             headers = {
-                "User-Agent": "Mozilla/5.0"
+                "User-Agent": (
+                    "Mozilla/5.0 "
+                    "(Windows NT 10.0; Win64; x64) "
+                    "AppleWebKit/537.36 "
+                    "(KHTML, like Gecko) "
+                    "Chrome/138.0 Safari/537.36"
+                )
             }
 
             response = requests.get(
                 url,
                 headers=headers,
-                timeout=10
+                timeout=15
             )
 
-            soup = BeautifulSoup(response.text, "html.parser")
+            downloaded = response.text
 
-            paragraphs = soup.find_all("p")
+            extracted = trafilatura.extract(
+                downloaded,
+                include_comments=False,
+                include_tables=True,
+                include_links=False
+            )
 
-            content = ""
+            if extracted:
 
-            for paragraph in paragraphs:
-                content += paragraph.get_text() + "\n"
+                print("✅ Article Extracted")
 
-            return content[:5000]
+                return extracted[:8000]
+
+            return "Error: Could not extract article."
 
         except Exception as e:
+
             return f"Error reading webpage: {e}"

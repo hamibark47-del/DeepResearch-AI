@@ -1,6 +1,7 @@
 from app.services.llm import ask_llm
 from app.agents.web_search import WebSearchAgent
 from app.tools.webpage_reader import WebPageReader
+from app.tools.context_builder import build_context
 
 
 class ResearchAgent:
@@ -11,104 +12,185 @@ class ResearchAgent:
 
     async def research(self, topic: str):
 
-        print("🔥 RESEARCH AGENT IS RUNNING 🔥")
+        print("\n🔥 RESEARCH AGENT STARTED 🔥")
 
-        # Step 1: Search the web
+        # ==========================
+        # STEP 1 : SEARCH
+        # ==========================
+
         web_results = await self.web_search.search(topic)
 
         print("=" * 80)
-        print("SEARCH RESULTS:")
-        print(web_results)
+        print("SEARCH RESULTS")
         print("=" * 80)
 
-        # Step 2: Read top webpages
-        context = ""
+        for i, item in enumerate(web_results, start=1):
+            print(f"{i}. {item.get('title')}")
+            print(item.get("href"))
+            print()
 
-        for result in web_results[:3]:
+        articles = []
+        visited_urls = set()
 
-            title = result.get("title", "")
-            url = result.get("href", "")
+        # ==========================
+        # STEP 2 : READ WEBPAGES
+        # ==========================
+
+        for result in web_results:
+
+            title = result.get("title", "").strip()
+            url = result.get("href", "").strip()
 
             if not url:
                 continue
 
-            print(f"\nReading URL: {url}")
-
-            webpage_content = self.web_reader.read(url)
-
-            print("CONTENT LENGTH:", len(webpage_content))
-            print(webpage_content[:300])
-
-            if webpage_content.startswith("Error"):
+            if url in visited_urls:
                 continue
 
-            context += f"""
-==========================================
-TITLE:
-{title}
+            visited_urls.add(url)
 
-URL:
-{url}
+            print(f"\n🌍 Reading: {url}")
 
-CONTENT:
-{webpage_content}
+            content = self.web_reader.read(url)
 
-==========================================
+            if not content:
+                print("❌ Empty Page")
+                continue
 
-"""
+            if content.startswith("Error"):
+                print(content)
+                continue
 
+            if len(content) < 400:
+                print("⚠️ Skipped (Too Short)")
+                continue
+
+            print("✅ Accepted")
+            print("Length :", len(content))
+
+            articles.append(
+                {
+                    "title": title,
+                    "url": url,
+                    "content": content,
+                }
+            )
+
+            # Enough good articles
+            if len(articles) == 5:
+                break
+
+        # ==========================
+        # STEP 3 : BUILD CONTEXT
+        # ==========================
+
+        print("\n" + "=" * 80)
+        print("📚 BUILDING CONTEXT")
         print("=" * 80)
-        print("FINAL CONTEXT LENGTH:", len(context))
-        print("=" * 80)
 
-        # Step 3: System Prompt
+        context = build_context(articles)
+
+        print("Context Length :", len(context))
+
+        # ==========================
+        # STEP 4 : PROMPTS
+        # ==========================
+
         system_prompt = """
-You are an expert Deep Research AI Agent.
+You are DeepResearch AI.
 
-You ALWAYS receive webpage content.
+You are a professional research analyst.
 
-Never say:
-- "There is no webpage content."
-- "No information was provided."
+Rules:
 
-Your job is to extract information ONLY from the provided webpage content.
+1. Use ONLY the supplied context.
 
-Write a detailed professional report.
+2. Never hallucinate.
 
-Use headings:
-- Introduction
-- Key Findings
-- Latest Developments
-- Applications
-- Challenges
-- Future Scope
-- Conclusion
+3. Never invent facts.
+
+4. Never mention that context is missing.
+
+5. Merge information from every article.
+
+6. Remove duplicate information.
+
+7. Explain concepts in simple but professional language.
+
+8. Every important statement should mention
+(Source 1), (Source 2) etc.
+
+9. Use markdown.
+
+Output Format
+
+# Executive Summary
+
+# Introduction
+
+# Key Findings
+
+# Latest Developments
+
+# Applications
+
+# Challenges
+
+# Future Scope
+
+# Conclusion
+
+# References
+
+References format:
+
+Source 1
+Title:
+URL:
+
+Source 2
+Title:
+URL:
 """
 
-        # Step 4: User Prompt
         user_prompt = f"""
-You are given real webpage content collected from the internet.
+Research Topic
 
-TOPIC:
 {topic}
 
-Below is the webpage content:
+Below is the collected web context.
+
+----------------------------
 
 {context}
 
-Instructions:
+----------------------------
 
-- Read every webpage carefully.
-- Combine information from all webpages.
-- Do NOT ignore the context.
-- Never say webpage content is missing.
-- Write a professional research report.
+Instructions
 
+Create a detailed research report.
+
+Compare information across sources.
+
+Avoid repetition.
+
+Mention source numbers inside the report.
+
+At the end generate References section using every source.
 """
 
-        # Step 5: Ask LLM
+        # ==========================
+        # STEP 5 : LLM
+        # ==========================
+
+        print("\n🤖 Generating Research Report...\n")
+
         answer = ask_llm(system_prompt, user_prompt)
 
+        print("✅ Research Completed")
+
         return {
-            "answer": answer
-        }
+    "answer": answer,
+    "articles_read": len(articles),
+    "context_length": len(context),
+}

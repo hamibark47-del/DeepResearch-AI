@@ -23,5 +23,7 @@ async def perform_research(topic: str):
         "topic": topic,
         "plan": plan["steps"],
         "research": research["answer"],
-        "summary": summary
+        "summary": summary,
+        "articles_read": research["articles_read"],
+        "context_length": research["context_length"],
     }
