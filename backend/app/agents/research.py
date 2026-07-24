@@ -1,4 +1,5 @@
 from app.services.llm import ask_llm
+from app.tools.source_ranker import SourceRanker
 from app.agents.web_search import WebSearchAgent
 from app.tools.webpage_reader import WebPageReader
 from app.tools.context_builder import build_context
@@ -6,10 +7,10 @@ from app.tools.context_builder import build_context
 
 class ResearchAgent:
 
-    def __init__(self):
-        self.web_search = WebSearchAgent()
-        self.web_reader = WebPageReader()
-
+   def __init__(self):
+    self.web_search = WebSearchAgent()
+    self.web_reader = WebPageReader()
+    self.source_ranker = SourceRanker()
     async def research(self, topic: str):
 
         print("\n🔥 RESEARCH AGENT STARTED 🔥")
@@ -19,6 +20,7 @@ class ResearchAgent:
         # ==========================
 
         web_results = await self.web_search.search(topic)
+       
 
         print("=" * 80)
         print("SEARCH RESULTS")
